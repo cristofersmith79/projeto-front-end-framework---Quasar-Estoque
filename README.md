@@ -1,4 +1,3 @@
-Site no ar: <https://quasarestoques.lovable.app>.
 # Quasar Estoque
 
 Dashboard de controle de estoque (Projeto Front-end Framework — Desenvolvimento Web).
