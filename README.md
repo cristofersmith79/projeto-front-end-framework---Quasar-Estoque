@@ -1,3 +1,4 @@
+Site no ar: <endereço publicado>.
 # Quasar Estoque
 
 Dashboard de controle de estoque (Projeto Front-end Framework — Desenvolvimento Web).
