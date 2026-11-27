@@ -1,21 +1,32 @@
-# Routes
+# Quasar Estoque
 
-TanStack Start uses **file-based routing**. Every `.tsx` file in this directory
-defines a route. Do **not** create `src/pages/`, `src/routes/_app/index.tsx`, or
-`app/layout.tsx` — those are Next.js / Remix conventions. The only root layout
-is `src/routes/__root.tsx`.
+Dashboard de controle de estoque (Projeto Front-end Framework — Desenvolvimento Web).
 
-## Conventions
+## Telas
+- **Dashboard** — indicadores, gráficos, alerta de reposição e últimas movimentações
+- **Produtos** — busca, filtros por categoria e status, ordenação, paginação e exportação CSV
+- **Ficha do produto** — dados, margem, valor em estoque e histórico
+- **Movimentações** — entradas e saídas, filtros e exportação CSV
+- **Relatórios** — por categoria, por fornecedor e top 10 por valor
+- **Configurações** — tema claro/escuro/sistema, cor principal, tamanho do texto, densidade, limite crítico e gráficos (salvas no navegador)
 
-| File | URL |
-| --- | --- |
-| `index.tsx` | `/` |
-| `about.tsx` | `/about` |
-| `users/index.tsx` | `/users` |
-| `users/$id.tsx` | `/users/:id` (dynamic — bare `$`, no curly braces) |
-| `posts/{-$category}.tsx` | `/posts/:category?` (optional segment) |
-| `files/$.tsx` | `/files/*` (splat — read via `_splat` param, never `*`) |
-| `_layout.tsx` | layout route (renders children via `<Outlet />`) |
-| `__root.tsx` | app shell — wraps every page; preserve `<Outlet />` |
+## Como rodar
+Requer [Bun](https://bun.sh) (ou Node 20+ com npm).
 
-`routeTree.gen.ts` is auto-generated. Don't edit it by hand.
+```bash
+bun install
+bun run dev      # http://localhost:8080
+bun run build    # versão de produção
+bunx vitest run  # testes
+```
+
+Com npm: `npm install`, `npm run dev`, `npm run build`.
+
+## Tecnologias
+React 19, TanStack Start/Router, Tailwind CSS v4, Recharts e Lucide.
+
+## Estrutura
+- `src/routes/` — uma página por arquivo
+- `src/components/` — menu/topo (`AppLayout`) e tabela de produtos
+- `src/lib/inventory.ts` — dados de exemplo e cálculos
+- `src/lib/settings.tsx` — configurações do usuário

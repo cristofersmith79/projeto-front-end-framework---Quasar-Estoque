@@ -29,4 +29,7 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-- Inventory data is a deterministic local list in src/lib/inventory.ts; why: same render on server and browser, no backend needed.
+## Project rules
+- Inventory data is deterministic demo data in src/lib/inventory.ts (seeded, no Math.random) so SSR and client render the same.
+- User settings live in localStorage under "quasar-settings"; an inline boot script in __root applies theme/accent before paint to avoid flashes.
+- Brand color is driven by --brand-h/--brand-c on html[data-accent]; add new accents there, not as hard-coded colors.

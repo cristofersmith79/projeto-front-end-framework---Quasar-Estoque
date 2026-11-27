@@ -1,182 +1,118 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { brl, CRITICAL_LIMIT, products, stockStatus, type Product } from "@/lib/inventory";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Boxes, DollarSign, Layers, TriangleAlert } from "lucide-react";
+import { brl, categorySummary, formatDate, getProduct, movements, movementsByMonth, products } from "@/lib/inventory";
+import { useSettings } from "@/lib/settings";
+import { PageHeader, chartTooltipStyle } from "@/components/AppLayout";
+import { ProductTable } from "@/components/ProductTable";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Quasar Estoque — Dashboard de Indicadores" },
-      { name: "description", content: "Visão geral do estoque em tempo real: valor, itens críticos e categorias." },
+      { name: "description", content: "Visão geral do estoque: valor, itens críticos, categorias e movimentações." },
       { property: "og:title", content: "Quasar Estoque — Dashboard de Indicadores" },
-      { property: "og:description", content: "Visão geral do estoque em tempo real." },
+      { property: "og:description", content: "Visão geral do estoque: valor, itens críticos, categorias e movimentações." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Index,
+  component: Dashboard,
 });
 
-type SortKey = "name" | "category" | "qty";
+const PIE_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--primary)"];
 
-function StatusBadge({ qty }: { qty: number }) {
-  const s = stockStatus(qty);
-  const cls =
-    s === "Sem Estoque"
-      ? "bg-destructive/15 text-destructive"
-      : s === "Crítico"
-        ? "bg-warning/15 text-warning"
-        : "bg-success/15 text-success";
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>{s}</span>;
-}
-
-function ProductTable({ rows, title, subtitle }: { rows: Product[]; title: string; subtitle: string }) {
-  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: "qty", asc: true });
-  const [perPage, setPerPage] = useState(5);
-  const [page, setPage] = useState(0);
-  const sorted = useMemo(() => {
-    const r = [...rows].sort((a, b) => {
-      const v = sort.key === "qty" ? a.qty - b.qty : a[sort.key].localeCompare(b[sort.key]);
-      return sort.asc ? v : -v;
-    });
-    return r;
-  }, [rows, sort]);
-  const pages = Math.max(1, Math.ceil(sorted.length / perPage));
-  const p = Math.min(page, pages - 1);
-  const slice = sorted.slice(p * perPage, p * perPage + perPage);
-  const head = (key: SortKey, label: string, right = false) => (
-    <th className={`px-4 py-3 font-medium ${right ? "text-right" : "text-left"}`}>
-      <button
-        onClick={() => setSort((s) => ({ key, asc: s.key === key ? !s.asc : true }))}
-        className="inline-flex items-center gap-1 hover:text-foreground"
-      >
-        {label}
-        <span className={sort.key === key ? "text-primary" : "opacity-30"}>
-          {sort.key === key && !sort.asc ? "↓" : "↑"}
-        </span>
-      </button>
-    </th>
-  );
-  return (
-    <section className="rounded-2xl border bg-card">
-      <div className="border-b px-5 py-4">
-        <h2 className="font-display text-lg font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{subtitle}</p>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-muted-foreground">
-            <tr className="border-b">
-              {head("name", "Produto")}
-              <th className="px-4 py-3 text-left font-medium">SKU</th>
-              {head("category", "Categoria")}
-              {head("qty", "Qtd", true)}
-              <th className="px-4 py-3 text-left font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {slice.map((r) => (
-              <tr key={r.id} className="border-b last:border-0 hover:bg-muted/40">
-                <td className="px-4 py-3 font-medium">{r.name}</td>
-                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{r.sku}</td>
-                <td className="px-4 py-3">{r.category}</td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {r.qty} {r.unit}
-                </td>
-                <td className="px-4 py-3">
-                  <StatusBadge qty={r.qty} />
-                </td>
-              </tr>
-            ))}
-            {slice.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                  Nenhum produto encontrado.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-4 px-5 py-3 text-sm text-muted-foreground">
-        <label className="flex items-center gap-2">
-          Itens por página:
-          <select
-            value={perPage}
-            onChange={(e) => {
-              setPerPage(Number(e.target.value));
-              setPage(0);
-            }}
-            className="rounded-md border bg-background px-2 py-1 text-foreground"
-          >
-            {[5, 10, 25].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <span className="tabular-nums">
-          {sorted.length === 0 ? 0 : p * perPage + 1}–{Math.min(sorted.length, (p + 1) * perPage)} de {sorted.length}
-        </span>
-        <div className="flex gap-1">
-          <button aria-label="Página anterior" disabled={p === 0} onClick={() => setPage(p - 1)} className="rounded-md px-2 py-1 hover:bg-muted disabled:opacity-30">‹</button>
-          <button aria-label="Próxima página" disabled={p >= pages - 1} onClick={() => setPage(p + 1)} className="rounded-md px-2 py-1 hover:bg-muted disabled:opacity-30">›</button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Index() {
-  const [query, setQuery] = useState("");
-  const total = products.length;
-  const value = products.reduce((s, p) => s + p.price * p.qty, 0);
-  const critical = products.filter((p) => p.qty < CRITICAL_LIMIT);
-  const categories = new Set(products.map((p) => p.category)).size;
-  const filtered = products.filter((p) =>
-    `${p.name} ${p.sku} ${p.category}`.toLowerCase().includes(query.toLowerCase()),
-  );
-  const kpis = [
-    { label: "Total de Produtos", value: String(total), hint: "Produtos cadastrados no sistema", icon: "▦" },
-    { label: "Valor Total em Estoque", value: brl(value), hint: "Soma de preço x quantidade", icon: "$" },
-    { label: "Itens em Estoque Crítico", value: String(critical.length), hint: `Produtos com menos de ${CRITICAL_LIMIT} unidades`, icon: "!", alert: true },
-    { label: "Total de Categorias", value: String(categories), hint: "Categorias distintas cadastradas", icon: "◈" },
+function Dashboard() {
+  const total = products.reduce((s, p) => s + p.price * p.qty, 0);
+  const { settings } = useSettings();
+  const limit = settings.criticalLimit;
+  const critical = products.filter((p) => p.qty < limit);
+  const byCategory = categorySummary(limit);
+  const byMonth = movementsByMonth();
+  const cards = [
+    { label: "Total de Produtos", value: String(products.length), hint: "Produtos cadastrados no sistema", icon: Boxes, box: "bg-primary text-primary-foreground", text: "text-primary" },
+    { label: "Valor Total em Estoque", value: brl(total), hint: "Soma de preço x quantidade", icon: DollarSign, box: "bg-success text-primary-foreground", text: "text-success" },
+    { label: "Itens em Estoque Crítico", value: String(critical.length), hint: `Produtos com menos de ${limit} unidades`, icon: TriangleAlert, box: "bg-warning text-primary-foreground", text: "text-warning" },
+    { label: "Total de Categorias", value: String(byCategory.length), hint: "Categorias distintas cadastradas", icon: Layers, box: "bg-info text-primary-foreground", text: "text-info" },
   ];
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b bg-card/60 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-6 py-4">
-          <div className="grid size-9 place-items-center rounded-lg bg-primary font-display font-bold text-primary-foreground">Q</div>
-          <span className="font-display text-lg font-semibold">Quasar Estoque</span>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-8 px-6 py-10">
-        <div>
-          <h1 className="font-display text-3xl font-bold">Dashboard de Indicadores</h1>
-          <p className="mt-1 text-muted-foreground">Visão geral do estoque em tempo real</p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {kpis.map((k) => (
-            <div key={k.label} className="rounded-2xl border bg-card p-5">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-sm text-muted-foreground">{k.label}</p>
-                <span className={`grid size-9 shrink-0 place-items-center rounded-lg font-bold ${k.alert ? "bg-warning/15 text-warning" : "bg-primary/15 text-primary"}`}>{k.icon}</span>
+    <>
+      <PageHeader title="Dashboard de Indicadores" subtitle="Visão geral do estoque em tempo real" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map((c) => (
+          <div key={c.label} className="rounded border bg-card p-5 shadow-xs">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">{c.label}</p>
+                <p className={`mt-1 break-words font-display text-xl font-bold tabular-nums 2xl:text-2xl ${c.text}`}>{c.value}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{c.hint}</p>
               </div>
-              <p className="mt-3 font-display text-2xl font-bold tabular-nums">{k.value}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{k.hint}</p>
+              <span className={`grid size-14 shrink-0 place-items-center rounded ${c.box}`}>
+                <c.icon className="size-7" />
+              </span>
             </div>
+          </div>
+        ))}
+      </div>
+      {settings.showCharts && (
+        <div className="grid gap-4 lg:grid-cols-5">
+          <section className="rounded border bg-card p-5 shadow-xs lg:col-span-3">
+            <h2 className="font-display text-lg font-semibold">Movimentações por mês</h2>
+            <p className="mb-4 text-sm text-muted-foreground">Unidades que entraram e saíram</p>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={byMonth}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
+                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
+                  <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--muted)" }} />
+                  <Legend />
+                  <Bar isAnimationActive={false} dataKey="Entrada" fill="var(--success)" radius={[4, 4, 0, 0]} />
+                  <Bar isAnimationActive={false} dataKey="Saída" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+          <section className="rounded border bg-card p-5 shadow-xs lg:col-span-2">
+            <h2 className="font-display text-lg font-semibold">Valor por categoria</h2>
+            <p className="mb-4 text-sm text-muted-foreground">Distribuição do valor em estoque</p>
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie isAnimationActive={false} data={byCategory} dataKey="value" nameKey="category" innerRadius={55} outerRadius={95} paddingAngle={2}>
+                    {byCategory.map((c, i) => (
+                      <Cell key={c.category} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={chartTooltipStyle} formatter={(v) => brl(Number(v))} />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        </div>
+      )}
+      <ProductTable rows={critical} title="⚠ Produtos em Alerta de Reposição" subtitle={`Itens com estoque crítico (menos de ${limit} unidades)`} />
+      <section className="rounded border bg-card shadow-xs">
+        <div className="flex items-center justify-between border-b px-5 py-4">
+          <h2 className="font-display text-lg font-semibold">Últimas movimentações</h2>
+          <Link to="/movimentacoes" className="text-sm text-primary hover:underline">Ver todas →</Link>
+        </div>
+        <ul className="divide-y">
+          {movements.slice(0, 6).map((m) => (
+            <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-sm">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{getProduct(m.productId)?.name}</p>
+                <p className="text-xs text-muted-foreground">{formatDate(m.date)} · {m.user}</p>
+              </div>
+              <span className={`font-semibold tabular-nums ${m.type === "Entrada" ? "text-success" : "text-destructive"}`}>
+                {m.type === "Entrada" ? "+" : "−"}{m.qty}
+              </span>
+            </li>
           ))}
-        </div>
-        <ProductTable rows={critical} title="⚠ Produtos em Alerta de Reposição" subtitle={`Itens com estoque crítico (menos de ${CRITICAL_LIMIT} unidades)`} />
-        <div className="space-y-3">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nome, SKU ou categoria…"
-            aria-label="Buscar produtos"
-            className="w-full rounded-xl border bg-card px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring"
-          />
-          <ProductTable rows={filtered} title="Todos os Produtos" subtitle="Inventário completo" />
-        </div>
-      </main>
-    </div>
+        </ul>
+      </section>
+    </>
   );
 }
